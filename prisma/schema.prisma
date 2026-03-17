@@ -2,6 +2,9 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// LOCAL DEVELOPMENT:  provider = "sqlite",     DATABASE_URL = "file:./dev.db"
+// VERCEL DEPLOYMENT:  provider = "postgresql",  DATABASE_URL = "postgresql://..."
+// Change the provider line below when switching environments.
 datasource db {
   provider = "sqlite"
   url      = env("DATABASE_URL")

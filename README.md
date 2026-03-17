@@ -2,7 +2,7 @@
 
 A simple full-stack app demonstrating biometric login (fingerprint, Face ID, Windows Hello) using **WebAuthn / Passkeys**.
 
-Built with Next.js 14, TypeScript, Tailwind CSS, Prisma, SQLite, and @simplewebauthn.
+Built with Next.js 16, TypeScript, Tailwind CSS, Prisma, and @simplewebauthn.
 
 ---
 
@@ -26,7 +26,7 @@ Built with Next.js 14, TypeScript, Tailwind CSS, Prisma, SQLite, and @simpleweba
 
 ---
 
-## Setup
+## Local Development (SQLite)
 
 ### 1. Install dependencies
 
@@ -36,42 +36,88 @@ npm install
 
 ### 2. Create the environment file
 
-Rename `env.txt` to `.env.local`:
+Create a `.env.local` file in the project root with:
 
-```bash
-# Windows
-copy env.txt .env.local
-
-# Mac / Linux
-cp env.txt .env.local
-```
-
-The file contains:
-
-```
+```env
 SESSION_SECRET=hemyar-webauthn-lab-secret-key-minimum-32-chars-required
 DATABASE_URL="file:./dev.db"
 WEBAUTHN_RP_ID=localhost
 WEBAUTHN_ORIGIN=http://localhost:3000
 ```
 
-> For a deployed version, change `WEBAUTHN_RP_ID` to your domain and `WEBAUTHN_ORIGIN` to your HTTPS URL.
-
-### 3. Set up the database
+### 3. Set up the local database
 
 ```bash
 npm run db:push
 ```
 
-This creates `prisma/dev.db` (SQLite) and runs the schema.
+This creates `prisma/dev.db` (SQLite) and applies the schema.
 
-### 4. Run the development server
+### 4. Run the dev server
 
 ```bash
 npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000)
+
+---
+
+## Deploying to Vercel
+
+> **Important:** SQLite is a local file-based database that does **not** work on Vercel
+> (the filesystem is ephemeral and resets between deployments). You need a hosted
+> PostgreSQL database for Vercel.
+
+### Step 1 — Get a free PostgreSQL database
+
+Use [Neon](https://neon.tech) (recommended) or [Supabase](https://supabase.com).  
+Both have a free tier. After creating a project, copy the **connection string**:
+
+```
+postgresql://user:password@host/dbname?sslmode=require
+```
+
+### Step 2 — Switch the schema provider
+
+In `prisma/schema.prisma`, change **one line**:
+
+```diff
+- provider = "sqlite"
++ provider = "postgresql"
+```
+
+Then push the schema to your PostgreSQL database:
+
+```bash
+DATABASE_URL="postgresql://..." npx prisma@5 db push
+```
+
+> After this, revert `provider` back to `"sqlite"` for local development,
+> or keep it as `"postgresql"` if you use Neon locally too.
+
+### Step 3 — Set Vercel environment variables
+
+In your Vercel project → **Settings → Environment Variables**, add:
+
+| Variable | Value |
+|---|---|
+| `SESSION_SECRET` | any string, at least 32 characters |
+| `DATABASE_URL` | your PostgreSQL connection string |
+| `WEBAUTHN_RP_ID` | your Vercel domain, e.g. `hemyar.vercel.app` |
+| `WEBAUTHN_ORIGIN` | `https://hemyar.vercel.app` |
+
+### Step 4 — Update schema for production and push
+
+Make sure `prisma/schema.prisma` has `provider = "postgresql"` before deploying.
+
+### Step 5 — Deploy
+
+```bash
+git push
+```
+
+Vercel runs `prisma generate && next build` automatically (configured in `package.json`).
 
 ---
 
@@ -121,10 +167,10 @@ LoginLog
 ## Useful commands
 
 ```bash
-npm run dev          # Start dev server
-npm run db:push      # Apply schema to SQLite
+npm run dev          # Start dev server (SQLite, localhost)
+npm run db:push      # Apply schema to current DATABASE_URL
 npm run db:studio    # Open Prisma Studio (visual DB browser)
-npm run build        # Build for production
+npm run build        # Build for production (runs prisma generate first)
 ```
 
 ---
@@ -136,3 +182,4 @@ npm run build        # Build for production
 - The server stores a **public key**, not any biometric data
 - `counter` in the credential prevents replay attacks
 - Sessions are encrypted cookies using `iron-session`
+- Change `provider` in `prisma/schema.prisma` to `"postgresql"` when deploying to Vercel
